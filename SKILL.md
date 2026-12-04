@@ -59,14 +59,52 @@ Also add the admin device's own IP binding (type bypassed, by MAC) as the **very
 - Expect an inherent limitation: modern phone browsers try HTTPS-first even for plain-HTTP test sites, which a certificate-less hotspot can never properly intercept (security warning first) — not fixable without a real SSL cert, don't chase it. Direct `/login` access always works as the reliable fallback (put it on a sign at the venue).
 - `/ip hotspot user print` will always show one extra **`* - default`** entry beyond your real tickets — RouterOS's own built-in template for trial users (used by `$(if trial=='yes')` on the login page). Not a bug, not a duplicate ticket, nothing to clean up.
 
-## Initial setup from scratch (new router / factory reset)
+## Initial setup from scratch (new router / factory reset) — click-by-click
 
-1. `/system/device-mode`: enable **`hotspot: yes`** and **`scheduler: yes`** first, before anything else. This is a hardware-mode gate, separate from ordinary config — a hotspot server or scheduler job will otherwise refuse to create (or the menu won't even appear) with no obvious error pointing at the real cause. One-time per device; survives config resets once set.
-2. Quick Set Wi-Fi: keep/set a real WPA2 password (a password-less SSID has crashed the radio on at least one unit — the trigger was removing the password, not renaming the SSID, so renaming later is safe) — then **disable Quick Set's own DHCP Server**, since the hotspot build adds its own pool/server and the two conflict.
-3. **Add the admin device's own IP binding (type bypassed, by its Wi-Fi/LAN MAC) before touching anything else.** Skip this and the admin's own WebFig/WinBox session can itself get captured/mangled by the portal partway through the build (shows up as random save failures or unexplained 404s).
-4. Build the rest in this order: DHCP pool → hotspot IP pool/server → hotspot server profile (`html-directory`, Login By method) → NAT masquerade on the WAN interface → the captive-portal pages themselves (`login.html`, `redirect.html`, `status.html`, `logout.html`, `alogin.html`) → ticket profiles/scheduler (see "Ticket tier / validity tracking architecture" below).
-5. A RouterOS `/import` of a saved `.rsc` rebuild script does **not** reliably stop at a failed line ("such X already exists") — it can be inconsistent about continuing past one. Always check current state (`/ip hotspot print`, `/ip pool print`, `/ip hotspot user profile print`, etc.) before re-running a script, rather than trusting that it applied cleanly end to end.
-6. Once working, save the config as a `.rsc` **on the router's own flash** (e.g. via `/export`), not just on your laptop — it needs to survive a config reset on a device you may not be physically near later.
+### Step 0: first power-on, default password, Quick Set
+
+- Connect with **WinBox**, not WebFig, for this very first step — a factory-fresh or just-reset router has no IP you can browse to from outside its own LAN yet. WinBox's **Neighbors** tab (bottom of the login window) finds it by MAC over Layer 2 even with zero IP configured; WebFig can't do this until the router already has an address you can reach.
+- Login box: username `admin`. The password depends on what state the unit is in:
+  - A **factory-new** hAP-series unit (most stock sold since ~2021) ships with a **unique default password printed on a sticker** on the underside of the router — not a blank password. MikroTik switched to this specifically because routers left on the universal blank admin/no-password default were a years-long mass botnet target. Use the sticker's password on first login.
+  - If the router has instead been **fully reset** with "No Default Configuration" (see below) at some point, password is blank — and RouterOS's own login screen then **forces a "set new password" step before anything else is reachable**; there's no way to dismiss or defer it.
+  - **[Unverified against this specific hAP ax3 — confirm next time it's actually factory-reset which of the two applies, and note the exact dialog wording seen.]**
+- Right after login, RouterOS auto-opens the **Quick Set** page (the wizard icon at the very top of the left menu). For this project Quick Set is only used for the Wi-Fi SSID/password in Step 2 below — ignore its "Internet"/WAN section, the manual build further down supersedes it.
+- A factory router also ships with a **default configuration already active** (bridge across ether2–5, DHCP client on ether1/WAN, DHCP server + NAT already running on the LAN side, Wi-Fi often already broadcasting an SSID). This conflicts with the from-scratch hotspot build below (duplicate DHCP server, etc.) unless explicitly cleared. To strip it: **System (left menu) → Reset Configuration → tick "No Default Configuration" → Reset Configuration** (button at the bottom of that page). Confirm the prompt; the router reboots with nothing pre-built.
+
+### Step 1: device-mode gates
+
+- `hotspot: yes` and `scheduler: yes` must be enabled under `/system/device-mode` **before anything else** — this is a hardware-mode gate, separate from ordinary config. Skip it and a hotspot server or scheduler job will refuse to create (or its menu won't even appear), with no error that points at the real cause. One-time per device; survives later config resets once set.
+- There is no dedicated WinBox/WebFig page for this on hAP-series hardware — apply it as a command, not a form. Easiest: **WinBox → New Terminal** (left menu, bottom) → type `/system/device-mode/update hotspot=yes scheduler=yes` → Enter → confirm the reboot prompt. (WinBox's terminal takes normal typing fine; it's specifically *WebFig's* canvas-rendered Terminal that won't accept automated/synthetic keystrokes later on — see "Bulk ticket / hotspot-user edits" below for the workaround when driving WebFig instead of typing by hand.)
+- The router reboots to apply this. Log back in afterward to continue.
+
+### Step 2: Quick Set Wi-Fi
+
+- **Quick Set** (top of left menu) → Wi-Fi section → set a real WPA2 password, don't leave it open. A password-less SSID has crashed the radio on at least one unit here — the trigger was removing the password, not the SSID name itself, so renaming the SSID later is safe.
+- Still on the Quick Set page: find its DHCP Server toggle for the LAN/Wi-Fi side and **disable it** — the manual hotspot build in Step 4 adds its own IP pool and DHCP server, and the two fight over the same clients if both are on.
+
+### Step 3: admin IP binding — do this before touching anything else below
+
+- **IP → Hotspot → IP Bindings tab → blue "+" (Add New)** → `Type: bypassed`, `MAC Address: <admin PC's own Wi-Fi/LAN MAC>`, `Comment: admin PC - never captured` → OK.
+- Skip this first and the admin's own WebFig/WinBox session can get captured/mangled by the portal partway through the rest of the build (shows up as random save failures or unexplained 404s on the very page you're configuring from).
+
+### Step 4: build order for everything else
+
+Each arrow below is its own WebFig/WinBox menu, in the order that avoids dependency errors:
+
+1. **IP → Pool → "+"** → name e.g. `hs-pool`, `Addresses: 192.168.88.10-192.168.88.254` → OK.
+2. **IP → Hotspot → Servers tab → "+"** (or the **Hotspot Setup** button for the guided wizard) → bind to the LAN/bridge interface, `Address Pool: hs-pool`.
+3. **IP → Hotspot → Server Profiles tab** → edit the profile created above → `HTML Directory: hotspot` (or your own folder name), `Login By: Cookie + HTTP PAP` (safe default), `DNS Name:` your captive-portal hostname (e.g. `wifi.ulrich`).
+4. **IP → Firewall → NAT tab → "+"** → `Chain: srcnat`, `Action: masquerade`, `Src. Address: 192.168.88.0/24` (the hotspot subnet) → OK. Without this, hotspot clients reach the router but not the internet.
+5. Upload the captive-portal pages (`login.html`, `redirect.html`, `status.html`, `logout.html`, `alogin.html`) into that `html-directory` — use **FTP** (`ftp://<router-ip>` in Explorer), not WebFig's Files list, per the "Editing hotspot HTML files" rule above.
+6. Ticket profiles and the expiry scheduler — **IP → Hotspot → User Profiles tab** for each tier, **System → Scheduler → "+"** for the 15-minute decrement job; see "Ticket tier / validity tracking architecture" below for what each needs to contain.
+
+### Step 5: verify, don't trust, the import
+
+A RouterOS `/import` of a saved `.rsc` rebuild script does **not** reliably stop at a failed line ("such X already exists") — it can be inconsistent about continuing past one. After running one (**System → Scripts**, or **Files → drag the `.rsc` in → right-click → Run Script**, or WinBox terminal `/import file=name.rsc`), always check current state (`/ip hotspot print`, `/ip pool print`, `/ip hotspot user profile print`, etc.) rather than trusting it applied cleanly end to end.
+
+### Step 6: save a recovery copy on the router itself
+
+Once working: WinBox terminal → `/export file=backup-<date>` → confirm via **Files** that `backup-<date>.rsc` now exists on the router's own flash. Don't rely on only having a copy on your laptop — it needs to survive a config reset on a device you may not be physically near later.
 
 ## WAN interface DHCP → static conversion — do this on-site, in this order
 
