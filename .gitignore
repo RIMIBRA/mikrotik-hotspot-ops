@@ -1,0 +1,12 @@
+# Live/sensitive data for the deployed system - never commit real ticket codes
+ticket-codes-mapping.json
+ticket-codes-mapping2.json
+regenerate-tickets.rsc
+regenerate-tickets2.rsc
+setup-tickets.rsc
+tickets.html
+tickets.pdf
+
+# Third-party binaries - not source, too large for version control
+netinstall64-7.24.7/
+*.npk
