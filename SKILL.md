@@ -63,7 +63,8 @@ Also add the admin device's own IP binding (type bypassed, by MAC) as the **very
 
 ### Step 0: first power-on, default password, Quick Set
 
-- Connect with **WinBox**, not WebFig, for this very first step — a factory-fresh or just-reset router has no IP you can browse to from outside its own LAN yet. WinBox's **Neighbors** tab (bottom of the login window) finds it by MAC over Layer 2 even with zero IP configured; WebFig can't do this until the router already has an address you can reach.
+- A factory-default hAP ax3 already has the LAN/bridge side configured with the standard MikroTik default address **`192.168.88.1`**, DHCP server included — so from a device connected to its default Wi-Fi SSID (or a LAN port), **WebFig works immediately**: just browse to `http://192.168.88.1/webfig/`. No WinBox needed in this case.
+- WinBox (and its **Neighbors** tab, which finds the router by MAC over Layer 2) is the fallback for when there's *no* known/reachable IP to browse to — e.g. after a "No Default Configuration" reset (see below), or on a unit that's since been reconfigured onto a different subnet.
 - Login box: username `admin`. The password depends on what state the unit is in:
   - A **factory-new** hAP-series unit (most stock sold since ~2021) ships with a **unique default password** — not a blank one. It's **not a sticker on the router body**: it's printed on the small white leaflet/notice packed loose inside the box. Keep that leaflet; it's the only place this password exists. MikroTik switched to this specifically because routers left on the universal blank admin/no-password default were a years-long mass botnet target.
   - If the router has instead been **fully reset** with "No Default Configuration" (see below) at some point, password is blank — and RouterOS's own login screen then **forces a "set new password" step before anything else is reachable**; there's no way to dismiss or defer it.
