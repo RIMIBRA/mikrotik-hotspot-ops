@@ -167,11 +167,13 @@ Avoid sequential/numeric codes (`100001`, `100002`, ...) — trivially guessable
 - Alphabet: uppercase letters minus `I`/`O` (visually confusable with `1`/`0`): `ABCDEFGHJKLMNPQRSTUVWXYZ`.
 - Keep **one fixed leading letter per tier** (e.g. `C`=2h, `D`=12h, `J`=24h, `S`=7 days, `M`=30 days) followed by random trailing letters, rather than making the whole code pure-random. Pure-random with no tier signal looks more secure on paper, but breaks real usage: both the client ("what did I pay for?") and the seller ("what am I selling?") need to read the duration straight off the code itself, not rely on a separate "Validité : X" label that could get mis-printed, smudged, or torn.
 - 6 characters total (1 tier letter + 5 random) gives 24^5 ≈ 7.96M combinations per tier — overwhelmingly better than a sequential counter, while still short enough to type on a phone keyboard.
-- Generate the new codes locally (a short Python script is enough — not worth a standing tool for infrequent batches), then regenerate via the **System > Scripts** bulk technique above, never one ticket at a time.
+- `generate_tickets.py` (in the repo this skill ships alongside) generates a new batch end to end — codes, the `.rsc` to paste into **System > Scripts**, and the voucher PDF — standard-library Python only, no AI/network dependency. Copy `tickets_config.example.json` to `tickets_config.json`, edit tier counts/prices/branding, run the script. This exists specifically so ticket generation never depends on having Claude available.
 
 ## Ticket voucher PDFs
 
-Generate as a single self-contained HTML file (inline CSS, no external requests), then print via a headless browser (`msedge.exe --headless --disable-gpu --no-pdf-header-footer --print-to-pdf`), which respects the document's own `@page`/CSS directly — no separate PDF library needed.
+Generate as a single self-contained HTML file (inline CSS, no external requests), then print via a headless browser (`msedge.exe --headless --disable-gpu --no-pdf-header-footer --print-to-pdf`), which respects the document's own `@page`/CSS directly — no separate PDF library needed. `generate_tickets.py` does this automatically.
+
+**Gotcha: if Edge is already running under the normal user profile, headless `--print-to-pdf` can hand off to that running instance and return control (exit code 0) before the PDF is actually written** — checking for the output file immediately after the command returns can find nothing there yet. Pass `--user-data-dir=<a throwaway folder>` to avoid sharing the locked profile, and poll for the output file for several seconds rather than checking once immediately.
 Use one continuous CSS Grid across all vouchers (e.g. `grid-template-columns: repeat(3, 1fr)`) rather than a page-per-tier layout — a per-tier page with few items per page wastes a lot of paper on blank space. Give each voucher card `break-inside: avoid` so pagination never splits one, and use a tier-colored left border (not a hard page break) to keep tiers visually distinguishable. Render to PNG (e.g. via PyMuPDF) to visually confirm no card is cut across a page boundary before handing it off.
 
 ## Login page content constraints

@@ -7,6 +7,14 @@ setup-tickets.rsc
 tickets.html
 tickets.pdf
 
+# generate_tickets.py output and your real per-client config - never commit
+# real ticket codes, no matter what batch/filename they end up under
+generated/
+generated-*/
+tickets_config.json
+tickets_config.*.json
+!tickets_config.example.json
+
 # Third-party binaries - not source, too large for version control
 netinstall64-7.24.7/
 *.npk

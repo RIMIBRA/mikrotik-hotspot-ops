@@ -1,0 +1,15 @@
+{
+  "client": {
+    "business_name": "Ulrich Multi-Service",
+    "ssid": "MikroTik-0CBC8D",
+    "login_url": "http://192.168.88.1/login"
+  },
+  "code_length_random_part": 5,
+  "tiers": [
+    {"prefix": "C", "label": "2 HEURES",  "minutes": 120,   "profile": "tier-2h",  "color": "#0ea5e9", "price": "100 FCFA",  "count": 10},
+    {"prefix": "D", "label": "12 HEURES", "minutes": 720,   "profile": "tier-12h", "color": "#22c55e", "price": "200 FCFA",  "count": 10},
+    {"prefix": "J", "label": "24 HEURES", "minutes": 1440,  "profile": "tier-24h", "color": "#f59e0b", "price": "300 FCFA",  "count": 10},
+    {"prefix": "S", "label": "7 JOURS",   "minutes": 10080, "profile": "tier-7j",  "color": "#8b5cf6", "price": "1500 FCFA", "count": 10},
+    {"prefix": "M", "label": "1 MOIS",    "minutes": 43200, "profile": "tier-30j", "color": "#ef4444", "price": "2500 FCFA", "count": 10}
+  ]
+}
