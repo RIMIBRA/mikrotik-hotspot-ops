@@ -18,3 +18,7 @@ tickets_config.*.json
 # Third-party binaries - not source, too large for version control
 netinstall64-7.24.7/
 *.npk
+
+# Raw client logo source - already baked into login.html as base64, no need to track separately
+*.jpeg
+*.jpg
